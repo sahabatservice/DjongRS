@@ -67,6 +67,46 @@ const CHAPTERS: &[DocChapter] = &[
     },
 ];
 
+/// Metadata for a framework in the Djong Ecosystem.
+struct EcosystemItem {
+    name: &'static str,
+    url: &'static str,
+    tagline: &'static str,
+}
+
+const ECOSYSTEM: &[EcosystemItem] = &[
+    EcosystemItem {
+        name: "DjongJS",
+        url: "https://sahabatservice.github.io/DjongJS/",
+        tagline: "Node.js 22+ & Signals",
+    },
+    EcosystemItem {
+        name: "DjongPY",
+        url: "https://sahabatservice.github.io/DjongPY/",
+        tagline: "Python 3.11+ & ASGI 3.0",
+    },
+    EcosystemItem {
+        name: "DjongPHP",
+        url: "https://sahabatservice.github.io/DjongPHP/",
+        tagline: "PHP 8.1+ & 0 Composer",
+    },
+    EcosystemItem {
+        name: "DjongNET",
+        url: "https://sahabatservice.github.io/DjongNET/",
+        tagline: ".NET 9 & 0 NuGet",
+    },
+    EcosystemItem {
+        name: "DjongGO",
+        url: "https://sahabatservice.github.io/DjongGO/",
+        tagline: "Go & Single Binary",
+    },
+    EcosystemItem {
+        name: "DjongRS",
+        url: "https://sahabatservice.github.io/DjongRS/",
+        tagline: "Rust & Pure std",
+    },
+];
+
 fn write_if_missing(path: &str, content: &str) {
     let p = Path::new(path);
     if let Some(parent) = p.parent() {
@@ -552,6 +592,61 @@ fn markdown_to_html(md: &str) -> String {
     out
 }
 
+fn render_ecosystem_sidebar(lang: &str) -> String {
+    let (suffix, label) = if lang == "id" {
+        ("id/", "Ekosistem Djong")
+    } else {
+        ("", "Djong Ecosystem")
+    };
+    let mut out = format!(
+        "<div class=\"eco-section\"><div class=\"eco-title\">{}</div><div class=\"eco-pills\">",
+        html_escape(label)
+    );
+    for item in ECOSYSTEM {
+        if item.name == "DjongRS" {
+            out.push_str(&format!(
+                "<span class=\"eco-pill active\" aria-current=\"page\">{}</span>",
+                html_escape(item.name)
+            ));
+        } else {
+            out.push_str(&format!(
+                "<a class=\"eco-pill\" href=\"{}{}\" target=\"_blank\" rel=\"noopener noreferrer\">{}</a>",
+                item.url,
+                suffix,
+                html_escape(item.name)
+            ));
+        }
+    }
+    out.push_str("</div></div>");
+    out
+}
+
+fn render_ecosystem_grid(lang: &str) -> String {
+    let (suffix, heading) = if lang == "id" {
+        ("id/", "Ekosistem Djong — Bahasa Lain")
+    } else {
+        ("", "Djong Ecosystem — Other Languages")
+    };
+    let mut out = format!(
+        "<section class=\"eco-section-grid\"><h2>{}</h2><div class=\"eco-grid\">",
+        html_escape(heading)
+    );
+    for item in ECOSYSTEM {
+        if item.name == "DjongRS" {
+            continue;
+        }
+        out.push_str(&format!(
+            "<a class=\"eco-card\" href=\"{}{}\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>{}</strong><span>{}</span></a>",
+            item.url,
+            suffix,
+            html_escape(item.name),
+            html_escape(item.tagline)
+        ));
+    }
+    out.push_str("</div></section>");
+    out
+}
+
 fn render_page_shell(
     title: &str,
     lang: &str,
@@ -623,6 +718,8 @@ fn render_page_shell(
     } else {
         "Bahasa Indonesia"
     };
+    let eco_sidebar = render_ecosystem_sidebar(lang);
+    let eco_grid = render_ecosystem_grid(lang);
 
     format!(
         r#"<!doctype html>
@@ -642,6 +739,12 @@ fn render_page_shell(
     .lang-switch {{ display:inline-block; margin-bottom:16px; padding:6px 10px; border:1px solid var(--border); border-radius:6px; color:var(--accent); text-decoration:none; font-size:0.85rem; }}
     .nav-item {{ display:block; padding:8px 10px; margin:2px 0; border-radius:6px; color:var(--muted); text-decoration:none; font-size:0.92rem; }}
     .nav-item:hover, .nav-item.active {{ background:rgba(224,122,95,0.14); color:var(--text); }}
+    .eco-section {{ margin-top:22px; padding-top:16px; border-top:1px solid var(--border); }}
+    .eco-title {{ font-size:0.7rem; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; color:var(--muted); margin-bottom:10px; }}
+    .eco-pills {{ display:flex; flex-wrap:wrap; gap:6px; }}
+    .eco-pill {{ display:inline-block; padding:4px 9px; border-radius:999px; border:1px solid var(--border); background:var(--bg); color:var(--muted); text-decoration:none; font-size:0.76rem; font-weight:500; }}
+    .eco-pill:hover {{ border-color:var(--accent); color:var(--text); }}
+    .eco-pill.active {{ background:rgba(224,122,95,0.16); border-color:var(--accent); color:var(--accent); font-weight:600; }}
     main {{ flex:1; max-width:900px; padding:24px 44px 36px; line-height:1.68; }}
     .topbar {{ display:flex; justify-content:flex-end; align-items:center; gap:12px; padding-bottom:14px; margin-bottom:18px; border-bottom:1px solid var(--border); }}
     .topbar a {{ padding:6px 12px; border:1px solid var(--border); border-radius:6px; font-size:0.85rem; text-decoration:none; color:var(--text); }}
@@ -656,6 +759,13 @@ fn render_page_shell(
     th {{ background:#162040; }}
     blockquote {{ border-left:3px solid var(--accent); margin:16px 0; padding:6px 16px; color:var(--muted); }}
     .pager {{ display:flex; justify-content:space-between; margin-top:40px; padding-top:18px; border-top:1px solid var(--border); }}
+    .eco-section-grid {{ margin-top:36px; padding-top:20px; border-top:1px solid var(--border); }}
+    .eco-section-grid h2 {{ margin:0 0 14px; font-size:1rem; color:#fff; }}
+    .eco-grid {{ display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; }}
+    .eco-card {{ display:flex; flex-direction:column; gap:4px; padding:12px 14px; background:var(--panel); border:1px solid var(--border); border-radius:8px; text-decoration:none; }}
+    .eco-card:hover {{ border-color:var(--accent); }}
+    .eco-card strong {{ color:#fff; font-size:0.9rem; }}
+    .eco-card span {{ color:var(--muted); font-size:0.78rem; line-height:1.4; }}
     @media (max-width:780px) {{ body {{ flex-direction:column; }} aside {{ width:100%; border-right:none; border-bottom:1px solid var(--border); }} main {{ padding:24px 18px; }} }}
   </style>
 </head>
@@ -667,6 +777,7 @@ fn render_page_shell(
     </a>
     <a class="lang-switch" href="{alt_lang_href}">{switch_label}</a>
     <nav>{sidebar}</nav>
+    {eco_sidebar}
   </aside>
   <main>
     <header class="topbar">
@@ -675,6 +786,7 @@ fn render_page_shell(
     </header>
     {body_html}
     {pager}
+    {eco_grid}
   </main>
 </body>
 </html>
@@ -688,8 +800,10 @@ fn render_page_shell(
         playground_href = playground_href,
         playground_label = playground_label,
         sidebar = sidebar,
+        eco_sidebar = eco_sidebar,
         body_html = body_html,
-        pager = pager
+        pager = pager,
+        eco_grid = eco_grid
     )
 }
 
@@ -1055,6 +1169,9 @@ mod tests {
         );
         assert!(en_shell.contains(r#"href="./playground.html""#));
         assert!(en_shell.contains("Live Playground"));
+        assert!(en_shell.contains("Djong Ecosystem"));
+        assert!(en_shell.contains(r#"href="https://sahabatservice.github.io/DjongJS/""#));
+        assert!(en_shell.contains(r#"<span class="eco-pill active" aria-current="page">DjongRS</span>"#));
 
         let id_shell = render_page_shell(
             "Beranda",
@@ -1068,5 +1185,8 @@ mod tests {
         );
         assert!(id_shell.contains(r#"href="../playground.html""#));
         assert!(id_shell.contains("Playground Langsung"));
+        assert!(id_shell.contains("Ekosistem Djong"));
+        assert!(id_shell.contains(r#"href="https://sahabatservice.github.io/DjongJS/id/""#));
+        assert!(id_shell.contains(r#"href="https://sahabatservice.github.io/DjongGO/id/""#));
     }
 }
