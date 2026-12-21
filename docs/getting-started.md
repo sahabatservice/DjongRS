@@ -56,3 +56,34 @@ Every `DjongApp` exposes four operational endpoints automatically:
 | `djongrs build:docs` | Compile bilingual documentation into `dist-site/` |
 
 Next: [Routing & Zero-API RPC](routing-and-rpc.md).
+
+---
+
+## Installation by Operating System
+
+### Windows (PowerShell)
+```powershell
+winget install Rustlang.Rustup
+git clone https://github.com/sahabatservice/DjongRS.git
+cd DjongRS
+cargo run --bin djongrs -- doctor
+cargo test
+```
+
+### macOS (Homebrew / rustup)
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+git clone https://github.com/sahabatservice/DjongRS.git
+cd DjongRS
+cargo run --bin djongrs -- doctor
+cargo test
+```
+
+### Linux (Ubuntu / Debian)
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+git clone https://github.com/sahabatservice/DjongRS.git
+cd DjongRS
+cargo run --bin djongrs -- doctor
+cargo test
+```
