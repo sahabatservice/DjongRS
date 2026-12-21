@@ -1,0 +1,9 @@
+[package]
+name = "djongrs"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Zero-dependency, memory-safe full-stack Rust web framework using only the Rust standard library."
+repository = "https://github.com/sahabatservice/DjongRS"
+
+[dependencies]
