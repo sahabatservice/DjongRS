@@ -8,7 +8,15 @@ DjongRS adalah framework web full-stack Rust tanpa dependensi eksternal (0 crate
 
 ## Mulai Cepat
 
-Buat proyek baru menggunakan CLI bawaan:
+Pasang crate dari [crates.io](https://crates.io/crates/djongrs) atau buat proyek baru dengan scaffolding:
+
+```bash
+cargo add djongrs
+# atau buat proyek baru
+npx create-djong rs my-app
+```
+
+Atau buat proyek baru menggunakan CLI bawaan:
 
 ```bash
 cargo run --bin djongrs -- create my-app

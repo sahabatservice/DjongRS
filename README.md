@@ -8,13 +8,14 @@
 
 **Zero-Dependency, Memory-Safe Full-Stack Rust Framework**
 
+[![crates.io](https://img.shields.io/crates/v/djongrs?style=flat-square&color=DEA584)](https://crates.io/crates/djongrs)
 [![CI](https://img.shields.io/github/actions/workflow/status/sahabatservice/DjongRS/ci.yml?branch=main&label=CI)](https://github.com/sahabatservice/DjongRS/actions/workflows/ci.yml)
 [![Docs Pages](https://img.shields.io/github/actions/workflow/status/sahabatservice/DjongRS/pages.yml?branch=main&label=Docs%20Pages)](https://github.com/sahabatservice/DjongRS/actions/workflows/pages.yml)
 [![Dependencies](https://img.shields.io/badge/Dependencies-0-16a34a)](./Cargo.toml)
 [![License](https://img.shields.io/badge/License-MIT-2563eb)](./LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-1.70%2B%20(2021)-b7410e)](https://www.rust-lang.org/)
 
-[Docs](https://sahabatservice.github.io/DjongRS/) · [Playground](https://sahabatservice.github.io/DjongLang/playground.html) · [Examples](./examples/) · [Djong Ecosystem Portal](https://sahabatservice.github.io/)
+[crates.io](https://crates.io/crates/djongrs) · [Docs](https://sahabatservice.github.io/DjongRS/) · [Playground](https://sahabatservice.github.io/DjongLang/playground.html) · [Examples](./examples/) · [Djong Ecosystem Portal](https://sahabatservice.github.io/)
 
 </div>
 
@@ -29,6 +30,14 @@ Guided by the Nusantara *Djong* ship-building philosophy of self-contained durab
 ---
 
 ## Quick Start
+
+Install `djongrs` from [crates.io](https://crates.io/crates/djongrs) or scaffold a new project:
+
+```bash
+cargo add djongrs
+# or scaffold a new app
+npx create-djong rs my-app
+```
 
 Define a minimal `src/main.rs` with segment routing, Zero-API RPC, and automatic MCP/health endpoints:
 
@@ -75,6 +84,13 @@ cargo run --bin djongrs -- create my-app
 ---
 
 ## Installation (Windows / macOS / Linux)
+
+**crates.io (Recommended):**
+
+```bash
+cargo add djongrs
+npx create-djong rs my-app
+```
 
 **Windows (PowerShell):**
 

@@ -8,7 +8,15 @@ DjongRS is a zero-dependency, memory-safe full-stack Rust web framework built st
 
 ## Quick Start
 
-Create a new project using the built-in CLI:
+Install the crate from [crates.io](https://crates.io/crates/djongrs) or scaffold a new project:
+
+```bash
+cargo add djongrs
+# or scaffold a new app
+npx create-djong rs my-app
+```
+
+Or create a new project using the built-in CLI:
 
 ```bash
 cargo run --bin djongrs -- create my-app
