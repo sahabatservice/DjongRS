@@ -7,6 +7,8 @@ use std::process::Command;
 
 use djongrs::crypto::random_hex;
 
+const SITE_BASE_URL: &str = "https://sahabatservice.github.io/DjongRS";
+
 /// Metadata for a single documentation chapter.
 struct DocChapter {
     slug: &'static str,
@@ -291,6 +293,137 @@ fn html_escape(input: &str) -> String {
             '"' => out.push_str("&quot;"),
             _ => out.push(ch),
         }
+    }
+    out
+}
+
+fn json_escape(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for ch in input.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            '<' => out.push_str("\\u003c"),
+            '>' => out.push_str("\\u003e"),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
+fn render_seo_head(title: &str, lang: &str, current_slug: Option<&str>) -> String {
+    let page_file = match current_slug {
+        Some(slug) => format!("{}.html", slug),
+        None => "index.html".to_string(),
+    };
+    let en_url = format!("{}/{}", SITE_BASE_URL, page_file);
+    let id_url = format!("{}/id/{}", SITE_BASE_URL, page_file);
+    let canonical_url = if lang == "id" { &id_url } else { &en_url };
+    let full_title = format!("{} - DjongRS Docs", title);
+    let description = if lang == "id" {
+        format!(
+            "Dokumentasi DjongRS: {}. Framework web full-stack Rust tanpa dependensi eksternal (pure std) dengan Zero-API RPC, reactive signals, SSE realtime, MCP server, dan keamanan bawaan.",
+            title
+        )
+    } else {
+        format!(
+            "DjongRS documentation: {}. Zero-dependency full-stack Rust web framework (pure std) with Zero-API RPC, reactive signals, SSE realtime, MCP server, and built-in security.",
+            title
+        )
+    };
+
+    let json_ld = format!(
+        r#"{{"@context":"https://schema.org","@graph":[{{"@type":"SoftwareApplication","name":"DjongRS","applicationCategory":"DeveloperApplication","operatingSystem":"Cross-platform (Rust 2021+)","softwareVersion":"0.1.0","programmingLanguage":"Rust","license":"https://opensource.org/licenses/MIT","url":"{base}/","codeRepository":"https://github.com/sahabatservice/DjongRS","description":"Zero-dependency full-stack Rust web framework built purely on std with Zero-API RPC, reactive signals, SSE realtime, MCP server, and built-in security."}},{{"@type":"TechArticle","headline":"{headline}","description":"{desc}","inLanguage":"{lang}","url":"{url}","isPartOf":{{"@type":"WebSite","name":"DjongRS Documentation","url":"{base}/"}}}}]}}"#,
+        base = SITE_BASE_URL,
+        headline = json_escape(&full_title),
+        desc = json_escape(&description),
+        lang = json_escape(lang),
+        url = json_escape(canonical_url)
+    );
+
+    format!(
+        "  <meta name=\"description\" content=\"{desc}\" />\n  <link rel=\"canonical\" href=\"{canonical}\" />\n  <link rel=\"alternate\" hreflang=\"en\" href=\"{en_url}\" />\n  <link rel=\"alternate\" hreflang=\"id\" href=\"{id_url}\" />\n  <link rel=\"alternate\" hreflang=\"x-default\" href=\"{en_url}\" />\n  <meta property=\"og:type\" content=\"article\" />\n  <meta property=\"og:title\" content=\"{full_title}\" />\n  <meta property=\"og:description\" content=\"{desc}\" />\n  <meta property=\"og:url\" content=\"{canonical}\" />\n  <meta property=\"og:site_name\" content=\"DjongRS\" />\n  <meta name=\"twitter:card\" content=\"summary\" />\n  <meta name=\"twitter:title\" content=\"{full_title}\" />\n  <meta name=\"twitter:description\" content=\"{desc}\" />\n  <script type=\"application/ld+json\">{json_ld}</script>",
+        desc = html_escape(&description),
+        canonical = html_escape(canonical_url),
+        en_url = html_escape(&en_url),
+        id_url = html_escape(&id_url),
+        full_title = html_escape(&full_title),
+        json_ld = json_ld
+    )
+}
+
+fn build_robots_txt() -> String {
+    format!(
+        "User-agent: *\nAllow: /\n\nUser-agent: GPTBot\nAllow: /\n\nUser-agent: OAI-SearchBot\nAllow: /\n\nUser-agent: ClaudeBot\nAllow: /\n\nUser-agent: PerplexityBot\nAllow: /\n\nUser-agent: Google-Extended\nAllow: /\n\nSitemap: {}/sitemap.xml\n",
+        SITE_BASE_URL
+    )
+}
+
+fn build_sitemap_xml() -> String {
+    let mut out = String::from(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
+    );
+    out.push_str(&format!("  <url><loc>{}/</loc></url>\n", SITE_BASE_URL));
+    out.push_str(&format!("  <url><loc>{}/id/</loc></url>\n", SITE_BASE_URL));
+    for ch in CHAPTERS {
+        out.push_str(&format!(
+            "  <url><loc>{}/{}.html</loc></url>\n",
+            SITE_BASE_URL, ch.slug
+        ));
+    }
+    for ch in CHAPTERS {
+        out.push_str(&format!(
+            "  <url><loc>{}/id/{}.html</loc></url>\n",
+            SITE_BASE_URL, ch.slug
+        ));
+    }
+    out.push_str(&format!(
+        "  <url><loc>{}/playground.html</loc></url>\n",
+        SITE_BASE_URL
+    ));
+    out.push_str("</urlset>\n");
+    out
+}
+
+fn build_llms_txt() -> String {
+    let mut out = String::new();
+    out.push_str("# DjongRS\n\n");
+    out.push_str("> Zero-dependency full-stack Rust web framework (0 external crates, pure std) built for 20-year longevity.\n\n");
+    out.push_str("## Overview\n");
+    out.push_str("- Runtime: Rust 2021+ (pure std, 0 third-party crates in Cargo.toml)\n");
+    out.push_str("- Core Capabilities: HTTP/1.1 router & middleware, Zero-API RPC (`/__djong/rpc/*`), reactive signals micro-client (`/__djong/client.js`), SSE realtime & WebSocket support, native MCP server (`/__djong/mcp`), pure-Rust crypto & HMAC sessions, backend batteries, and built-in security (CSRF, SSRF guard, CSP, rate limiting).\n");
+    out.push_str("- Repository: https://github.com/sahabatservice/DjongRS\n");
+    out.push_str("- Djong Ecosystem Portal: https://sahabatservice.github.io/\n\n");
+    out.push_str("## Documentation (English)\n");
+    out.push_str(&format!("- [Home]({}/)\n", SITE_BASE_URL));
+    for ch in CHAPTERS {
+        out.push_str(&format!(
+            "- [{}]({}/{}.html)\n",
+            ch.title_en, SITE_BASE_URL, ch.slug
+        ));
+    }
+    out.push_str(&format!(
+        "- [Live Playground]({}/playground.html)\n\n",
+        SITE_BASE_URL
+    ));
+    out.push_str("## Documentation (Bahasa Indonesia)\n");
+    out.push_str(&format!("- [Beranda]({}/id/)\n", SITE_BASE_URL));
+    for ch in CHAPTERS {
+        out.push_str(&format!(
+            "- [{}]({}/id/{}.html)\n",
+            ch.title_id, SITE_BASE_URL, ch.slug
+        ));
+    }
+    out.push_str("\n## Djong Ecosystem\n");
+    out.push_str("- [Djong Ecosystem Hub](https://sahabatservice.github.io/)\n");
+    for item in ECOSYSTEM {
+        out.push_str(&format!(
+            "- [{}]({}) - {}\n",
+            item.name, item.url, item.tagline
+        ));
     }
     out
 }
@@ -720,6 +853,7 @@ fn render_page_shell(
     };
     let eco_sidebar = render_ecosystem_sidebar(lang);
     let eco_grid = render_ecosystem_grid(lang);
+    let seo_head = render_seo_head(title, lang, current_slug);
 
     format!(
         r#"<!doctype html>
@@ -728,6 +862,7 @@ fn render_page_shell(
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{title} - DjongRS Docs</title>
+{seo_head}
   <link rel="icon" type="image/svg+xml" href="{asset_prefix}assets/favicon.svg" />
   <style>
     :root {{ --bg:#0b1020; --panel:#121933; --text:#e6ecf8; --muted:#9aa7c7; --accent:#e07a5f; --border:#243055; }}
@@ -793,6 +928,7 @@ fn render_page_shell(
 "#,
         lang = lang,
         title = html_escape(title),
+        seo_head = seo_head,
         asset_prefix = asset_prefix,
         home_href = home_href,
         alt_lang_href = alt_lang_href,
@@ -815,6 +951,19 @@ fn render_playground_html(asset_prefix: &str) -> String {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Live Playground - DjongRS Docs</title>
+  <meta name="description" content="Interactive zero-dependency DjongRS Live Playground for reactive signals, Zero-API RPC, and SSE event frames." />
+  <link rel="canonical" href="https://sahabatservice.github.io/DjongRS/playground.html" />
+  <link rel="alternate" hreflang="en" href="https://sahabatservice.github.io/DjongRS/playground.html" />
+  <link rel="alternate" hreflang="x-default" href="https://sahabatservice.github.io/DjongRS/playground.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Live Playground - DjongRS Docs" />
+  <meta property="og:description" content="Interactive zero-dependency DjongRS Live Playground for reactive signals, Zero-API RPC, and SSE event frames." />
+  <meta property="og:url" content="https://sahabatservice.github.io/DjongRS/playground.html" />
+  <meta property="og:site_name" content="DjongRS" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Live Playground - DjongRS Docs" />
+  <meta name="twitter:description" content="Interactive zero-dependency DjongRS Live Playground for reactive signals, Zero-API RPC, and SSE event frames." />
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","name":"DjongRS","applicationCategory":"DeveloperApplication","operatingSystem":"Cross-platform (Rust 2021+)","softwareVersion":"0.1.0","programmingLanguage":"Rust","license":"https://opensource.org/licenses/MIT","url":"https://sahabatservice.github.io/DjongRS/","codeRepository":"https://github.com/sahabatservice/DjongRS","description":"Zero-dependency full-stack Rust web framework built purely on std with Zero-API RPC, reactive signals, SSE realtime, MCP server, and built-in security."},{"@type":"TechArticle","headline":"Live Playground - DjongRS Docs","description":"Interactive zero-dependency DjongRS Live Playground for reactive signals, Zero-API RPC, and SSE event frames.","inLanguage":"en","url":"https://sahabatservice.github.io/DjongRS/playground.html","isPartOf":{"@type":"WebSite","name":"DjongRS Documentation","url":"https://sahabatservice.github.io/DjongRS/"}}]}</script>
   <link rel="icon" type="image/svg+xml" href="__ASSET_PREFIX__assets/favicon.svg" />
   <style>
     :root { --bg:#0b1020; --panel:#121933; --text:#e6ecf8; --muted:#9aa7c7; --accent:#e07a5f; --border:#243055; }
@@ -1069,9 +1218,12 @@ fn cmd_build_docs() {
     }
 
     let _ = fs::write(out_dir.join("playground.html"), render_playground_html("./"));
+    let _ = fs::write(out_dir.join("robots.txt"), build_robots_txt());
+    let _ = fs::write(out_dir.join("sitemap.xml"), build_sitemap_xml());
+    let _ = fs::write(out_dir.join("llms.txt"), build_llms_txt());
 
     println!(
-        "[DjongRS] Built {} bilingual documentation chapters and playground.html into dist-site/",
+        "[DjongRS] Built {} bilingual documentation chapters, playground.html, and SEO/GEO files into dist-site/",
         CHAPTERS.len()
     );
 }
