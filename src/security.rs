@@ -255,9 +255,10 @@ impl Default for CorsConfig {
 impl CorsConfig {
     /// Applies CORS headers to `headers` when `request_origin` is permitted by this policy.
     pub fn apply(&self, request_origin: Option<&str>, headers: &mut HashMap<String, String>) {
+        let clean_origin = request_origin.filter(|o| !o.bytes().any(|b| b == b'\r' || b == b'\n' || b == 0));
         let allow_all = self.allowed_origins.iter().any(|o| o == "*");
-        let matched = match request_origin {
-            Some(origin) if allow_all && !self.allow_credentials => Some("*".to_string()),
+        let matched = match clean_origin {
+            Some(_) if allow_all && !self.allow_credentials => Some("*".to_string()),
             Some(origin) if allow_all || self.allowed_origins.iter().any(|o| o == origin) => {
                 Some(origin.to_string())
             }
@@ -293,7 +294,7 @@ pub fn resolve_safe_static_path(root: &Path, req_path: &str) -> Option<PathBuf> 
         return None;
     }
     let lower = req_path.to_ascii_lowercase();
-    if lower.contains("%2e") || lower.contains("%2f") || lower.contains("%5c") {
+    if lower.contains("%2e") || lower.contains("%2f") || lower.contains("%5c") || lower.contains("%00") {
         return None;
     }
     let clean = req_path.split('?').next().unwrap_or("").trim_start_matches('/');
@@ -377,6 +378,7 @@ pub fn is_safe_external_url(raw_url: &str) -> bool {
         return false;
     }
 
+    let is_bracketed = host_port.starts_with('[');
     let raw_host = if let Some(after_open) = host_port.strip_prefix('[') {
         let close = match after_open.find(']') {
             Some(idx) => idx,
@@ -407,7 +409,15 @@ pub fn is_safe_external_url(raw_url: &str) -> bool {
         return false;
     }
 
-    if let Ok(ip) = host.parse::<IpAddr>() {
+    let ip_candidate = match host.split_once('%') {
+        Some((addr_part, _)) => addr_part,
+        None => host.as_str(),
+    };
+    if is_bracketed && ip_candidate.parse::<IpAddr>().is_err() {
+        return false;
+    }
+
+    if let Ok(ip) = ip_candidate.parse::<IpAddr>() {
         match ip {
             IpAddr::V4(v4) => {
                 let octets = v4.octets();
@@ -419,6 +429,7 @@ pub fn is_safe_external_url(raw_url: &str) -> bool {
                     || v4.is_multicast()
                     || v4.is_broadcast()
                     || octets[0] == 0
+                    || octets[0] >= 240
                     || is_cgnat
                 {
                     return false;
@@ -888,5 +899,25 @@ mod tests {
 
         assert!(signer.validate_url("https://hooks.example.com/receive"));
         assert!(!signer.validate_url("http://169.254.169.254/latest/meta-data/"));
+    }
+
+    #[test]
+    fn ssrf_zone_id_and_cors_crlf_hardening() {
+        assert!(!is_safe_external_url("http://[fe80::1%25eth0]/"));
+        assert!(!is_safe_external_url("http://[::1%lo]/"));
+        assert!(!is_safe_external_url("http://240.0.0.1/"));
+        assert!(!is_safe_external_url("http://[not-an-ip]/"));
+
+        let cors = CorsConfig {
+            allowed_origins: vec!["*".into()],
+            allow_credentials: true,
+            ..CorsConfig::default()
+        };
+        let mut headers = HashMap::new();
+        cors.apply(Some("https://evil.com\r\nSet-Cookie: a=b"), &mut headers);
+        assert_eq!(
+            headers.get("access-control-allow-origin").map(String::as_str),
+            Some("*")
+        );
     }
 }

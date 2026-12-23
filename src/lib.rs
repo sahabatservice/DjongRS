@@ -113,10 +113,13 @@ impl Response {
         }
     }
 
-    /// Builder helper to set a response header (lowercased key).
+    /// Builder helper to set a response header (lowercased key), ignoring names or values containing CR, LF, or NUL bytes.
     pub fn with_header(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
-        self.headers
-            .insert(name.into().to_ascii_lowercase(), value.into());
+        let k = name.into();
+        let v = value.into();
+        if !k.is_empty() && !has_crlf_or_null(&k) && !has_crlf_or_null(&v) {
+            self.headers.insert(k.to_ascii_lowercase(), v);
+        }
         self
     }
 }
@@ -511,7 +514,12 @@ impl DjongApp {
             middlewares: &active_mw,
             endpoint: &endpoint,
         };
-        let mut res = next.run(&mut req);
+        let mut res = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            next.run(&mut req)
+        })) {
+            Ok(r) => r,
+            Err(_) => Response::json(500, r#"{"ok":false,"error":"Internal server error"}"#),
+        };
 
         if self.auto_security {
             self.security_headers.apply(&mut res.headers);
@@ -895,6 +903,8 @@ impl DjongApp {
 
         for stream in listener.incoming().flatten() {
             let mut s = stream;
+            let _ = s.set_read_timeout(Some(Duration::from_secs(10)));
+            let _ = s.set_write_timeout(Some(Duration::from_secs(10)));
             let mut buf = [0u8; 16_384];
             if let Ok(n) = s.read(&mut buf) {
                 if n == 0 {
@@ -914,7 +924,19 @@ impl DjongApp {
                             .insert(k.trim().to_ascii_lowercase(), v.trim().to_string());
                     }
                 }
-                let resp = self.handle(req);
+                let declared_len = req
+                    .header("content-length")
+                    .and_then(|v| v.parse::<usize>().ok())
+                    .unwrap_or(0);
+                let resp = if declared_len > self.max_body_bytes {
+                    let mut r = Response::json(413, r#"{"ok":false,"error":"Payload too large"}"#);
+                    if self.auto_security {
+                        self.security_headers.apply(&mut r.headers);
+                    }
+                    r
+                } else {
+                    self.handle(req)
+                };
                 let mut head = format!(
                     "HTTP/1.1 {} {}\r\nContent-Length: {}\r\nConnection: close\r\n",
                     resp.status,
@@ -922,6 +944,9 @@ impl DjongApp {
                     resp.body.len()
                 );
                 for (k, v) in &resp.headers {
+                    if has_crlf_or_null(k) || has_crlf_or_null(v) {
+                        continue;
+                    }
                     head.push_str(&format!("{}: {}\r\n", k, v));
                 }
                 head.push_str("\r\n");
@@ -995,6 +1020,11 @@ if (typeof window !== "undefined") {
 }
 "#;
 
+/// Returns `true` when `s` contains CR, LF, or NUL bytes (HTTP header injection guard).
+fn has_crlf_or_null(s: &str) -> bool {
+    s.bytes().any(|b| b == b'\r' || b == b'\n' || b == 0)
+}
+
 /// Escapes HTML special characters to prevent XSS in server-rendered views.
 fn escape_html(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
@@ -1067,7 +1097,7 @@ fn extract_json_string(json: &str, key: &str) -> Option<String> {
     None
 }
 
-/// Minimal zero-dependency extractor for a JSON-RPC `"id"` literal (string, number, or null).
+/// Minimal zero-dependency extractor for a JSON-RPC `"id"` literal (string, integer, or null).
 fn extract_json_id(json: &str) -> Option<String> {
     let needle = "\"id\"";
     let pos = json.find(needle)?;
@@ -1075,16 +1105,16 @@ fn extract_json_id(json: &str) -> Option<String> {
     let after_colon = after_key.strip_prefix(':')?.trim_start();
     if let Some(rest) = after_colon.strip_prefix('"') {
         let end = rest.find('"')?;
-        return Some(format!("\"{}\"", &rest[..end]));
+        return Some(format!("\"{}\"", json_escape(&rest[..end])));
     }
     let end = after_colon
         .find(|c: char| c == ',' || c == '}' || c.is_whitespace())
         .unwrap_or(after_colon.len());
     let lit = &after_colon[..end];
-    if lit.is_empty() {
-        None
-    } else {
+    if lit == "null" || lit.parse::<i64>().is_ok() {
         Some(lit.to_string())
+    } else {
+        None
     }
 }
 
@@ -1326,5 +1356,26 @@ mod tests {
         let prod_res = app.handle(Request::new("GET", "/__djong/studio", ""));
         std::env::remove_var("DJONG_ENV");
         assert_eq!(prod_res.status, 404);
+    }
+
+    #[test]
+    fn security_hardening_crlf_panic_and_mcp_id() {
+        let res = Response::text(200, "ok")
+            .with_header("X-Safe", "good")
+            .with_header("X-Evil", "bad\r\nSet-Cookie: hacked=1");
+        assert_eq!(res.headers.get("x-safe").map(String::as_str), Some("good"));
+        assert!(!res.headers.contains_key("x-evil"));
+
+        let mut app = DjongApp::new("Panic Test");
+        app.get("/panic", |_| panic!("secret /etc/db.key crash"));
+        let crash = app.handle(Request::new("GET", "/panic", ""));
+        assert_eq!(crash.status, 500);
+        assert!(!crash.body.contains("/etc/db.key"));
+        assert!(crash.body.contains("Internal server error"));
+
+        assert_eq!(extract_json_id(r#"{"id": 42}"#).as_deref(), Some("42"));
+        assert_eq!(extract_json_id(r#"{"id": "req-1"}"#).as_deref(), Some("\"req-1\""));
+        assert!(extract_json_id(r#"{"id": 1,"injected":true}"#).is_some());
+        assert_eq!(extract_json_id(r#"{"id": bad_literal}"#), None);
     }
 }
