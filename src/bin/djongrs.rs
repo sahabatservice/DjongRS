@@ -109,6 +109,7 @@ const ECOSYSTEM: &[EcosystemItem] = &[
     },
 ];
 
+/// Creates `path` with `content` if it does not already exist, creating parent directories as needed.
 fn write_if_missing(path: &str, content: &str) {
     let p = Path::new(path);
     if let Some(parent) = p.parent() {
@@ -125,6 +126,7 @@ fn write_if_missing(path: &str, content: &str) {
     println!("[DjongRS] Created {}", path);
 }
 
+/// Converts a snake_case or kebab-case identifier into PascalCase.
 fn to_pascal_case(input: &str) -> String {
     input
         .split(|c: char| !c.is_alphanumeric())
@@ -139,6 +141,7 @@ fn to_pascal_case(input: &str) -> String {
         .collect()
 }
 
+/// Scaffolds a minimal DjongRS starter project in directory `name`.
 fn cmd_create(name: &str) {
     let dir = name.trim();
     if dir.is_empty() {
@@ -163,6 +166,7 @@ fn cmd_create(name: &str) {
     println!("[DjongRS] Project '{}' scaffolded successfully.", dir);
 }
 
+/// Runs `cargo run` (with `--release` when `release` is `true`) and forwards its exit code.
 fn cmd_run_cargo(release: bool) {
     let mut cmd = Command::new("cargo");
     cmd.arg("run");
@@ -179,6 +183,7 @@ fn cmd_run_cargo(release: bool) {
     }
 }
 
+/// Generates boilerplate source files for the requested resource `kind` and name.
 fn cmd_make(kind: &str, raw_name: &str) {
     let name = raw_name.to_lowercase();
     let pascal = to_pascal_case(&name);
@@ -247,6 +252,7 @@ fn cmd_make(kind: &str, raw_name: &str) {
     write_if_missing(&path, &code);
 }
 
+/// Checks local environment and project layout health (`Cargo.toml`, `docs/`, `src/lib.rs`).
 fn cmd_doctor() {
     println!(
         "[doctor] OS/Arch:       {} ({}) -> OK",
@@ -271,6 +277,7 @@ fn cmd_doctor() {
     );
 }
 
+/// Prints DjongRS version, Rust edition, module summary, and host platform information.
 fn cmd_info() {
     println!("DjongRS v0.1.0");
     println!("Edition:      Rust 2021");
@@ -283,6 +290,7 @@ fn cmd_info() {
 // Static documentation builder (`build:docs`)
 // ---------------------------------------------------------------------------
 
+/// Escapes HTML special characters (`&`, `<`, `>`, `"`) for safe markup interpolation.
 fn html_escape(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     for ch in input.chars() {
@@ -297,6 +305,7 @@ fn html_escape(input: &str) -> String {
     out
 }
 
+/// Escapes characters for safe embedding inside JSON-LD string literals.
 fn json_escape(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     for ch in input.chars() {
@@ -314,6 +323,7 @@ fn json_escape(input: &str) -> String {
     out
 }
 
+/// Renders canonical, hreflang, Open Graph, Twitter Card, and JSON-LD head tags for a page.
 fn render_seo_head(title: &str, lang: &str, current_slug: Option<&str>) -> String {
     let page_file = match current_slug {
         Some(slug) => format!("{}.html", slug),
@@ -355,6 +365,7 @@ fn render_seo_head(title: &str, lang: &str, current_slug: Option<&str>) -> Strin
     )
 }
 
+/// Generates the `robots.txt` policy for search engines and AI crawlers.
 fn build_robots_txt() -> String {
     format!(
         "User-agent: *\nAllow: /\n\nUser-agent: GPTBot\nAllow: /\n\nUser-agent: OAI-SearchBot\nAllow: /\n\nUser-agent: ClaudeBot\nAllow: /\n\nUser-agent: PerplexityBot\nAllow: /\n\nUser-agent: Google-Extended\nAllow: /\n\nSitemap: {}/sitemap.xml\n",
@@ -362,6 +373,7 @@ fn build_robots_txt() -> String {
     )
 }
 
+/// Generates the XML sitemap covering all English, Indonesian, and playground pages.
 fn build_sitemap_xml() -> String {
     let mut out = String::from(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
@@ -388,6 +400,7 @@ fn build_sitemap_xml() -> String {
     out
 }
 
+/// Generates the `llms.txt` overview manifest for AI assistants.
 fn build_llms_txt() -> String {
     let mut out = String::new();
     out.push_str("# DjongRS\n\n");
@@ -428,6 +441,7 @@ fn build_llms_txt() -> String {
     out
 }
 
+/// Rewrites relative `.md` documentation links to their built `.html` targets.
 fn rewrite_doc_href(href: &str) -> String {
     if href.starts_with("http://") || href.starts_with("https://") || href.starts_with('#') {
         return href.to_string();
@@ -453,6 +467,7 @@ fn rewrite_doc_href(href: &str) -> String {
     normalized.to_string()
 }
 
+/// Renders inline Markdown formatting (code spans, links, bold, and italic) to escaped HTML.
 fn render_inline(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
     let mut out = String::new();
@@ -552,11 +567,13 @@ fn render_inline(text: &str) -> String {
     out
 }
 
+/// Splits a pipe-delimited Markdown table row into trimmed cell strings.
 fn split_table_row(line: &str) -> Vec<String> {
     let trimmed = line.trim().trim_matches('|');
     trimmed.split('|').map(|c| c.trim().to_string()).collect()
 }
 
+/// Returns `true` when `line` is a Markdown table header separator row.
 fn is_table_separator(line: &str) -> bool {
     let trimmed = line.trim();
     if !trimmed.contains('|') || !trimmed.contains('-') {
@@ -725,6 +742,7 @@ fn markdown_to_html(md: &str) -> String {
     out
 }
 
+/// Renders the sidebar pill switcher linking to all sibling Djong ecosystem sites.
 fn render_ecosystem_sidebar(lang: &str) -> String {
     let (suffix, label) = if lang == "id" {
         ("id/", "Ekosistem Djong")
@@ -754,6 +772,7 @@ fn render_ecosystem_sidebar(lang: &str) -> String {
     out
 }
 
+/// Renders the footer promo grid showcasing other languages in the Djong ecosystem.
 fn render_ecosystem_grid(lang: &str) -> String {
     let (suffix, heading) = if lang == "id" {
         ("id/", "Ekosistem Djong — Bahasa Lain")
@@ -780,6 +799,7 @@ fn render_ecosystem_grid(lang: &str) -> String {
     out
 }
 
+/// Wraps rendered chapter HTML in the responsive bilingual documentation page shell.
 fn render_page_shell(
     title: &str,
     lang: &str,
@@ -1105,6 +1125,7 @@ fn render_playground_html(asset_prefix: &str) -> String {
     template.replace("__ASSET_PREFIX__", asset_prefix)
 }
 
+/// Builds all bilingual documentation chapters, playground, and SEO files into `dist-site/`.
 fn cmd_build_docs() {
     let out_dir = Path::new("dist-site");
     let out_id_dir = out_dir.join("id");
@@ -1228,6 +1249,7 @@ fn cmd_build_docs() {
     );
 }
 
+/// Prints the DjongRS CLI usage summary and available subcommands.
 fn print_help() {
     println!("DjongRS CLI v0.1.0 - Zero-dependency full-stack Rust framework");
     println!();
@@ -1249,6 +1271,7 @@ fn print_help() {
     println!("  build:docs                Build bilingual static docs site into dist-site/");
 }
 
+/// CLI entry point that parses arguments and dispatches DjongRS subcommands.
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     let cmd = args.first().map(String::as_str).unwrap_or("help");

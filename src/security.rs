@@ -45,6 +45,7 @@ pub struct SecurityHeaders {
 }
 
 impl Default for SecurityHeaders {
+    /// Returns hardened default HTTP security headers.
     fn default() -> Self {
         Self {
             content_type_options: "nosniff".to_string(),
@@ -240,6 +241,7 @@ pub struct CorsConfig {
 }
 
 impl Default for CorsConfig {
+    /// Returns a permissive default CORS policy allowing all origins without credentials.
     fn default() -> Self {
         Self {
             allowed_origins: vec!["*".to_string()],
@@ -458,6 +460,7 @@ pub struct TokenRevocationList {
 }
 
 impl Default for TokenRevocationList {
+    /// Returns an empty [`TokenRevocationList`].
     fn default() -> Self {
         Self::new()
     }
@@ -572,6 +575,7 @@ impl LoginGuard {
 // Secret Redaction
 // ---------------------------------------------------------------------------
 
+/// Returns `true` when `key` matches or contains a sensitive secret/credential field name.
 fn is_sensitive_key(key: &str) -> bool {
     let lower = key.trim().to_ascii_lowercase();
     matches!(

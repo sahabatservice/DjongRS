@@ -160,6 +160,7 @@ pub trait Plugin: Send + Sync {
     fn teardown(&self) {}
 }
 
+/// Registered HTTP route entry with parsed path segments and owning plugin metadata.
 struct Route {
     method: String,
     segments: Vec<String>,
@@ -167,17 +168,20 @@ struct Route {
     plugin: Option<String>,
 }
 
+/// Registered Zero-API RPC action entry with description, handler, and owning plugin.
 struct ActionEntry {
     description: String,
     handler: Handler,
     plugin: Option<String>,
 }
 
+/// Registered middleware function and its optional owning plugin name.
 struct MiddlewareEntry {
     func: Middleware,
     plugin: Option<String>,
 }
 
+/// Stored plugin instance together with its current enabled/disabled toggle state.
 struct PluginRecord {
     instance: Box<dyn Plugin>,
     enabled: bool,
@@ -189,10 +193,12 @@ struct DefaultSecurityPlugin {
 }
 
 impl Plugin for DefaultSecurityPlugin {
+    /// Returns the built-in plugin name `"djong:security"`.
     fn name(&self) -> &str {
         "djong:security"
     }
 
+    /// Registers a middleware that applies default security headers to every response.
     fn register(&self, app: &mut DjongApp) {
         let policy = self.headers.clone();
         app.use_middleware(move |req, next| {
@@ -209,10 +215,12 @@ struct DefaultCorsPlugin {
 }
 
 impl Plugin for DefaultCorsPlugin {
+    /// Returns the built-in plugin name `"djong:cors"`.
     fn name(&self) -> &str {
         "djong:cors"
     }
 
+    /// Registers a middleware that handles CORS preflight requests and response headers.
     fn register(&self, app: &mut DjongApp) {
         let cors = self.config.clone();
         app.use_middleware(move |req, next| {
@@ -236,10 +244,12 @@ struct DefaultRateLimitPlugin {
 }
 
 impl Plugin for DefaultRateLimitPlugin {
+    /// Returns the built-in plugin name `"djong:rate-limit"`.
     fn name(&self) -> &str {
         "djong:rate-limit"
     }
 
+    /// Registers a per-client fixed-window rate-limiting middleware on `app`.
     fn register(&self, app: &mut DjongApp) {
         let limiter = Arc::new(RateLimiter::new(self.max_requests, self.window));
         app.use_middleware(move |req, next| {
@@ -468,6 +478,7 @@ impl DjongApp {
         self
     }
 
+    /// Returns `true` when an entry has no owning plugin or its owning plugin is currently enabled.
     fn is_owner_active(&self, plugin: Option<&str>) -> bool {
         match plugin {
             None => true,
@@ -510,6 +521,7 @@ impl DjongApp {
         res
     }
 
+    /// Routes a request to built-in `/__djong/*` endpoints, RPC actions, or user-defined routes.
     fn dispatch(&self, req: &mut Request) -> Response {
         if req.method == "GET" && req.path == "/__djong/health" {
             let active_routes = self
@@ -606,6 +618,7 @@ impl DjongApp {
             .unwrap_or_else(|| Response::json(404, r#"{"ok":false,"error":"Not found"}"#))
     }
 
+    /// Handles JSON-RPC 2.0 MCP `tools/list` and `tools/call` requests at `/__djong/mcp`.
     fn handle_mcp(&self, req: &Request) -> Response {
         let id = extract_json_id(&req.body).unwrap_or_else(|| "null".to_string());
         let method = match extract_json_string(&req.body, "method") {
@@ -695,6 +708,7 @@ impl DjongApp {
         )
     }
 
+    /// Matches `req` against active registered routes, populating path parameters on a hit.
     fn match_route(&self, req: &mut Request) -> Option<Response> {
         let clean = req.path.trim_matches('/');
         let parts: Vec<&str> = if clean.is_empty() {
@@ -738,6 +752,7 @@ impl DjongApp {
         None
     }
 
+    /// Renders the built-in DjongRS Studio inspection HTML page.
     fn render_studio_html(&self) -> String {
         let mut route_rows = String::new();
         let mut active_routes = 0usize;
@@ -996,6 +1011,7 @@ fn escape_html(input: &str) -> String {
     out
 }
 
+/// Maps an HTTP status code to its standard HTTP/1.1 reason phrase.
 fn status_reason(code: u16) -> &'static str {
     match code {
         200 => "OK",

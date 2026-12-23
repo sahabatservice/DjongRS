@@ -29,6 +29,7 @@ use crate::security::is_safe_external_url;
 // Cache with TTL
 // ---------------------------------------------------------------------------
 
+/// Internal cache entry storing a string value and optional expiration timestamp.
 struct CacheEntry {
     value: String,
     expires_at: Option<Instant>,
@@ -233,6 +234,7 @@ pub struct I18n {
 }
 
 impl Default for I18n {
+    /// Returns an [`I18n`] catalog with `"en"` as the default fallback locale.
     fn default() -> Self {
         Self::new("en")
     }
@@ -291,6 +293,7 @@ impl I18n {
 /// Listener callback type invoked by [`EventBus`].
 pub type EventListener = Arc<dyn Fn(&str, &str) + Send + Sync>;
 
+/// Internal event subscription storing its unique identifier, pattern, and callback.
 struct Subscription {
     id: u64,
     pattern: String,
@@ -460,6 +463,7 @@ impl DjongDb {
 }
 
 impl Db for DjongDb {
+    /// Inserts or replaces a record under `collection` and `id`, ensuring the `"id"` field is populated.
     fn insert(&self, collection: &str, id: &str, mut record: Record) -> Result<(), String> {
         let mut store = self.collections.lock().map_err(|e| e.to_string())?;
         record.entry("id".to_string()).or_insert_with(|| id.to_string());
@@ -470,11 +474,13 @@ impl Db for DjongDb {
         Ok(())
     }
 
+    /// Retrieves a cloned record by `collection` and `id`, or `None` if absent.
     fn get(&self, collection: &str, id: &str) -> Result<Option<Record>, String> {
         let store = self.collections.lock().map_err(|e| e.to_string())?;
         Ok(store.get(collection).and_then(|c| c.get(id)).cloned())
     }
 
+    /// Returns all records stored in `collection`.
     fn list(&self, collection: &str) -> Result<Vec<Record>, String> {
         let store = self.collections.lock().map_err(|e| e.to_string())?;
         Ok(store
@@ -483,6 +489,7 @@ impl Db for DjongDb {
             .unwrap_or_default())
     }
 
+    /// Merges `patch` fields into an existing record, returning `true` if the record existed.
     fn update(&self, collection: &str, id: &str, patch: Record) -> Result<bool, String> {
         let mut store = self.collections.lock().map_err(|e| e.to_string())?;
         let col = match store.get_mut(collection) {
@@ -499,6 +506,7 @@ impl Db for DjongDb {
         Ok(true)
     }
 
+    /// Deletes the record identified by `collection` and `id`, returning `true` if removed.
     fn delete(&self, collection: &str, id: &str) -> Result<bool, String> {
         let mut store = self.collections.lock().map_err(|e| e.to_string())?;
         Ok(store
@@ -799,6 +807,7 @@ pub struct LiveHub {
 }
 
 impl Default for LiveHub {
+    /// Returns a default [`LiveHub`] instance.
     fn default() -> Self {
         Self::new()
     }
@@ -970,6 +979,7 @@ pub enum CircuitState {
     HalfOpen,
 }
 
+/// Mutable state guarded by the [`CircuitBreaker`] mutex.
 struct CircuitInner {
     state: CircuitState,
     failures: u32,
