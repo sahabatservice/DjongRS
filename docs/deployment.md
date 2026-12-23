@@ -47,4 +47,26 @@ CMD ["my-app"]
 
 GitHub Actions automatically builds and publishes `dist-site/` to GitHub Pages via `.github/workflows/pages.yml` using `cargo run --bin djongrs -- build:docs`.
 
+## Production Docker & Compose
+
+The repository ships a multi-stage, zero-dependency `Dockerfile` and `docker-compose.yml`:
+
+- **Zero-dependency multi-stage build**: Compiles an optimized release binary on `rust:1-alpine` (zero external crates) and copies it into a minimal `alpine:3.21` runtime image.
+- **Non-root execution**: Creates and runs as an unprivileged `djong` system user (`USER djong`).
+- **Production environment**: Sets `DJONG_ENV=production` and `PORT=8080`.
+- **Built-in healthcheck**: Probes `http://127.0.0.1:8080/__djong/health` every 30 seconds.
+
+Launch the container stack with Docker Compose:
+
+```bash
+docker compose up --build -d
+```
+
+Check container status and logs:
+
+```bash
+docker compose ps
+docker compose logs -f
+```
+
 Next: [Migration Guides](migration-guides.md).

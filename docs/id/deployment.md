@@ -47,4 +47,26 @@ CMD ["my-app"]
 
 GitHub Actions secara otomatis membangun dan memublikasikan `dist-site/` ke GitHub Pages melalui `.github/workflows/pages.yml` dengan perintah `cargo run --bin djongrs -- build:docs`.
 
+## Production Docker & Compose
+
+Repositori ini menyertakan `Dockerfile` multi-stage dan `docker-compose.yml` zero-dependency:
+
+- **Build multi-stage zero-dependency**: Mengompilasi biner release teroptimasi pada `rust:1-alpine` (nol crate eksternal) dan menyalinnya ke image runtime minimal `alpine:3.21`.
+- **Eksekusi non-root**: Membuat dan menjalankan proses sebagai pengguna sistem `djong` tanpa hak root (`USER djong`).
+- **Konfigurasi produksi**: Menetapkan `DJONG_ENV=production` dan `PORT=8080`.
+- **Healthcheck bawaan**: Memeriksa `http://127.0.0.1:8080/__djong/health` setiap 30 detik.
+
+Jalankan stack kontainer dengan Docker Compose:
+
+```bash
+docker compose up --build -d
+```
+
+Periksa status kontainer dan log:
+
+```bash
+docker compose ps
+docker compose logs -f
+```
+
 Selanjutnya: [Panduan Migrasi](migration-guides.md).

@@ -48,4 +48,45 @@ Implement the `Db` trait (`insert`, `get`, `list`, `update`, `delete`) to connec
 - `to_csv`: RFC 4180 CSV exporter that neutralizes spreadsheet formula injection (`=`, `+`, `-`, `@`, `\t`, `\r`) by prefixing `'`.
 - `to_ndjson`: compact newline-delimited JSON exporter with proper JSON string escaping.
 
+## Advanced Batteries
+
+### SSE Realtime (`LiveHub` + `/__djong/live`)
+
+Thread-safe Server-Sent Events pub/sub hub (`djongrs::batteries::LiveHub`) with bounded event history, exposed via `GET /__djong/live`.
+
+### Native RFC 6455 WebSocket (`djongrs::ws`)
+
+Pure `std` RFC 6455 WebSocket handshake and frame codec (`compute_accept_key`, `encode_frame`, `decode_frame`) with constants `OPCODE_TEXT`, `OPCODE_BINARY`, `OPCODE_CLOSE`, `OPCODE_PING`, and `OPCODE_PONG`:
+
+```rust
+use djongrs::ws::{compute_accept_key, decode_frame, encode_frame, OPCODE_TEXT};
+
+let accept = compute_accept_key(client_key);
+let raw = encode_frame(b"hello", OPCODE_TEXT);
+let frame = decode_frame(&raw);
+```
+
+### Zero-SDK AI Client (`AiClient`, `AiMessage`)
+
+OpenAI-compatible chat request builder with built-in SSRF validation (`is_safe_external_url`) and injectable transport (`chat_with_transport`):
+
+```rust
+use djongrs::batteries::{AiClient, AiMessage};
+
+let client = AiClient::new("https://api.openai.com/v1", api_key, "gpt-4o-mini");
+let req = client.build_chat_request(&[AiMessage::user("Explain Rust ownership.")])?;
+```
+
+### Telemetry & Prometheus (`Telemetry` + `/__djong/metrics`)
+
+Thread-safe HTTP request, error, and latency collector rendering Prometheus text exposition format at `GET /__djong/metrics`.
+
+### Circuit Breaker (`CircuitBreaker`)
+
+Pure `std` resilience primitive implementing the `CLOSED` / `OPEN` / `HALF_OPEN` state machine to prevent cascading failures across downstream calls.
+
+### Visual Studio UI (`/__djong/studio`)
+
+Built-in zero-dependency developer dashboard at `GET /__djong/studio` displaying registered routes, RPC actions, plugins, and live health telemetry.
+
 Next: [Security & Longevity](security-and-longevity.md).
