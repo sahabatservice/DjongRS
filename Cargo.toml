@@ -5,5 +5,9 @@ edition = "2021"
 license = "MIT"
 description = "Zero-dependency, memory-safe full-stack Rust web framework using only the Rust standard library."
 repository = "https://github.com/sahabatservice/DjongRS"
+homepage = "https://sahabatservice.github.io/DjongRS/"
+readme = "README.md"
+keywords = ["web", "framework", "zero-dependency", "rpc", "mcp"]
+categories = ["web-programming::http-server", "network-programming"]
 
 [dependencies]
